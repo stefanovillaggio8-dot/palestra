@@ -259,3 +259,36 @@ test('10. spegnendo il dropset i tre campi spariscono e il flag torna a false', 
   const salvata = await db.prendi('serie', idSerie);
   assert.equal(salvata.dropset, false, 'sprecgendo il pulsante il flag torna a false');
 });
+test('Prossima serie porta alla riga non completata e non modifica i dati', async () => {
+  const proxima = perClasse(app,'prossima-serie')[0];
+  const riga = perClasse(app,'riga-prossima-serie')[0];
+  assert.ok(proxima && !proxima.hidden && riga);
+  const prima = await db.tutti('serie');
+  let scrolled = false;
+  riga.scrollIntoView = ({block}) => { scrolled = block === 'center'; };
+  proxima.clickNonAspettando();
+  assert.equal(scrolled,true);
+  assert.deepEqual(await db.tutti('serie'),prima);
+  assert.equal(document.getElementById('avanzamento-fine').textContent,'0/'+righeSerie().length);
+});
+
+test('la spunta aggiorna la barra in fondo e fa avanzare il salto', async () => {
+  const riga = perClasse(app,'riga-prossima-serie')[0];
+  const id = riga.dataset.serieId;
+  perClasse(riga,'campo-peso')[0].value='20';
+  perClasse(riga,'campo-rip')[0].value='8';
+  perClasse(riga,'bottone-spunta')[0].clickNonAspettando();
+  assert.ok(await attendiChe(()=>document.getElementById('avanzamento-fine')?.textContent?.startsWith('1/')));
+  assert.equal((await db.prendi('serie',id)).stato,'fatta');
+  assert.notEqual(perClasse(app,'riga-prossima-serie')[0]?.dataset.serieId,id);
+  assert.equal(perClasse(app,'progresso-seduta')[0].value,1);
+});
+
+test('un doppio tocco su Aggiungi serie inserisce una sola riga', async () => {
+  const atte = (await db.tutti('serie')).length;
+  const aggiungi = bottoneCon(app,'Aggiungi serie');
+  aggiungi.clickNonAspettando();
+  aggiungi.clickNonAspettando();
+  assert.ok(await attendiChe(()=>righeSerie().length===atte+1));
+  assert.equal((await db.tutti('serie')).length,atte+1);
+});

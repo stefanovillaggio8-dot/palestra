@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=559';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=560';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=559';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=559';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=560';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=560';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3337,7 +3337,23 @@ async function vistaSeduta(zona, sedutaId) {
   const cronometro = el('div', { class: 'cronometro', id: 'cronometro', testo: '00:00' });
   // quante serie hai spuntato: sta sempre in alto, così vedi a che punto sei
   const avanzamento = el('div', { class: 'avanzamento', id: 'avanzamento-serie', testo: '' });
-  zona.appendChild(el('div', { class: 'banda-cronometro' }, [
+  const tappeSerie = [];
+  let prossimaTappa = null;
+  const prossimaSerie = bottone('Prossima serie ↓', {
+    classe: 'fantasma prossima-serie',
+    onClick: () => {
+      if (!prossimaTappa) return;
+      const riga = prossimaTappa.riga;
+      // Focus the row, not an input: Safari must not open the keyboard.
+      riga.focus?.({ preventScroll: true });
+      const riduci = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      riga.scrollIntoView?.({ block: 'center', behavior: riduci ? 'instant' : 'smooth' });
+    },
+  });
+  prossimaSerie.hidden = true;
+  const progress = el('progress', { class: 'progresso-seduta', max: 1, value: 0, 'aria-label': 'Avanzamento allenamento' });
+  progress.hidden = true;
+  zona.appendChild(el('div', { class: 'banda-cronometro banda-seduta-mobile' }, [
     el('div', {}, [
       el('div', { class: 'etichetta-crono', testo: 'Allenamento iniziato alle ' + oraLocale(s.ora_inizio) }),
       cronometro,
@@ -3346,6 +3362,8 @@ async function vistaSeduta(zona, sedutaId) {
       avanzamento,
       el('div', { class: 'nota', id: 'totale-sedute', testo: '' }),
     ]),
+    prossimaSerie,
+    progress,
   ]));
 
   // LA BARRA IN FONDO (22/10/2026).
@@ -3390,15 +3408,31 @@ async function vistaSeduta(zona, sedutaId) {
   let ultimoAvanzamento = null;
   const scriviAvanzamento = () => {
     const box = document.getElementById('avanzamento-serie');
-    if (!box) return;
+    const inFondo = document.getElementById('avanzamento-fine');
+    if (!box || !inFondo) return;
     const mie = V.serie.filter((x) => x.seduta_id === s.id && !x.eliminata);
     const fatte = mie.filter((x) => eFatta(x)).length;
     const nuovaMisura = fatte + '/' + mie.length;
+    const daFare = new Set(mie.filter((x) => !eFatta(x)).map((x) => x.id));
+    const prima = tappeSerie.find((tappa) => daFare.has(tappa.id)) || null;
+    if (prima !== prossimaTappa) {
+      prossimaTappa?.riga.classList.remove('riga-prossima-serie');
+      prossimaTappa = prima;
+      prossimaTappa?.riga.classList.add('riga-prossima-serie');
+    }
+    prossimaSerie.hidden = !prima;
+    if (prima) prossimaSerie.setAttribute('aria-label', 'Vai alla prossima serie: ' + prima.nome);
     if (nuovaMisura === ultimoAvanzamento) return;
     ultimoAvanzamento = nuovaMisura;
     svuota(box);
+    progress.hidden = !mie.length;
+    progress.max = Math.max(1, mie.length);
+    progress.value = fatte;
+    inFondo.hidden = !mie.length;
+    inFondo.textContent = mie.length ? nuovaMisura : '';
+    inFondo.setAttribute('aria-label', `${fatte} serie fatte su ${mie.length}`);
     if (!mie.length) return;
-    box.appendChild(el('strong', { testo: `${fatte}/${mie.length}` }));
+    box.appendChild(el('strong', { testo: nuovaMisura }));
     box.appendChild(el('span', { testo: fatte === mie.length ? 'serie fatte, tutte!' : 'serie fatte' }));
   };
 
@@ -3545,12 +3579,18 @@ async function vistaSeduta(zona, sedutaId) {
     mine.forEach((serie, i) => {
       // il peso della serie precedente: serve al bottone "come sopra"
       const prima = i > 0 ? mine[i - 1][chiavePrev] : null;
-      tabella.appendChild(rigaSerie(serie, i + 1, confronto.righe[i], s, prima));
+      const riga = rigaSerie(serie, i + 1, confronto.righe[i], s, prima);
+      riga.setAttribute('tabindex', '-1');
+      tabella.appendChild(riga);
+      tappeSerie.push({ id: serie.id, riga, nome: `${e.nome}, serie ${i + 1}` });
     });
     blocco.appendChild(tabella);
-    blocco.appendChild(el('div', { class: 'riga-pulsanti' }, [
-      bottone('+ Aggiungi serie', {
+    let aggiuntaInCorso = false;
+    const aggiungi = bottone('+ Aggiungi serie', {
         onClick: async () => {
+          if (aggiuntaInCorso) return;
+          aggiuntaInCorso = true;
+          aggiungi.disabled = true;
           try {
             const ordine = prossimoOrdine(V.serie, s.id, e.id);
             const nuova = await creaSerie(s.id, e.id, ordine, e, {});
@@ -3562,13 +3602,17 @@ async function vistaSeduta(zona, sedutaId) {
           } catch (errore) {
             console.error('Aggiunta serie non riuscita:', errore);
             mostraErroreBreve('Non sono riuscito ad aggiungere la serie: ' + (errore && errore.message ? errore.message : errore));
+          } finally {
+            aggiuntaInCorso = false;
+            aggiungi.disabled = false;
           }
         },
         classe: 'fantasma',
-      }),
-    ]));
+    });
+    blocco.appendChild(el('div', { class: 'riga-pulsanti' }, [aggiungi]));
     zona.appendChild(blocco);
   }
+  scriviAvanzamento();
 }
 
 function riassuntoTesto(seduta, esercizio) {
