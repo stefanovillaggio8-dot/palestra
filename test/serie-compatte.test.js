@@ -242,7 +242,7 @@ test('9. i giri del dropset si possono riempire e il giro si salva', async () =>
   assert.equal(campi.length, 2, 'ogni giro ha due campi: kg e ripetizioni');
   campi[0].value = '38';
   campi[0].listeners.get('input')[0]({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 450)); // conRitardo aspetta prima di salvare
+  await new Promise((r) => setTimeout(r, 450)); // verifica anche a salvataggio concluso
 
   const salvata = await db.prendi('serie', idSerie);
   const giriSalvati = salvata.giri_extra || [];
@@ -329,4 +329,58 @@ test('Come sopra legge la cifra nuova e non la fa sovrascrivere dalla digitazion
   digita(prima,'');
   copia.clickNonAspettando();
   assert.equal(campoSeconda.value,'0','un campo sorgente vuoto non cancella la destinazione');
+});
+
+test('le assistite restano visibili dopo un ridisegno immediato e salvate dopo la spunta', async () => {
+  const trovaRiga = (id) => righeSerie().find(r => r.dataset.serieId === id);
+  const riga = righeSerie().find(r => !r.classList.contains('serie-fatta') && perClasse(r,'campo-peso').length);
+  assert.ok(riga);
+  const id = riga.dataset.serieId;
+  bottoneCon(riga,'Spotter').clickNonAspettando();
+  assert.ok(await attendiChe(() => trovaRiga(id) !== riga && perClasse(trovaRiga(id),'gruppo-assistite')[0]?.querySelector('input')));
+  const conSpotter = trovaRiga(id);
+  const assistite = perClasse(conSpotter,'gruppo-assistite')[0].querySelector('input');
+  for (const [campo, valore] of [[perClasse(conSpotter,'campo-peso')[0],'18,5'],
+      [perClasse(conSpotter,'campo-rip')[0],'8'],[assistite,'2']]) {
+    campo.value = valore;
+    for (const f of campo.listeners.get('input')) f({type:'input'});
+  }
+  bottoneCon(conSpotter,'Dropset').clickNonAspettando();
+  assert.ok(await attendiChe(() => trovaRiga(id) !== conSpotter && perClasse(trovaRiga(id),'dropset').length));
+  const conDropset = trovaRiga(id);
+  assert.equal(perClasse(conDropset,'gruppo-assistite')[0].querySelector('input').value,'2');
+  assert.equal(perClasse(conDropset,'campo-peso')[0].value, '18,5');
+  assert.equal(perClasse(conDropset,'campo-rip')[0].value, '8');
+  perClasse(conDropset,'bottone-spunta')[0].clickNonAspettando();
+  assert.ok(await attendiChe(() => trovaRiga(id) !== conDropset && trovaRiga(id)?.classList.contains('serie-fatta')));
+  const salvata = await db.prendi('serie',id);
+  assert.equal(salvata.spotter, true);
+  assert.equal(salvata.rip_assistite, 2);
+  assert.equal(salvata.peso, 18.5);
+  assert.equal(salvata.ripetizioni, 8);
+  assert.match(perClasse(trovaRiga(id),'badge-spotter')[0].textContent,/2 assistite/);
+});
+
+test('i giri di dropset appena digitati non spariscono cambiando Spotter', async () => {
+  const riga = righeSerie().find(r => !perClasse(r,'riga-dropset').length && bottoneCon(r,'Dropset'));
+  assert.ok(riga);
+  const id = riga.dataset.serieId;
+  bottoneCon(riga,'Dropset').clickNonAspettando();
+  const appenaDisegnata = () => righeSerie().find(r => r.dataset.serieId === id);
+  assert.ok(await attendiChe(() => perClasse(appenaDisegnata(),'riga-dropset').length));
+  const conDropset = appenaDisegnata();
+  const [giro2, giro3] = perClasse(conDropset,'riga-dropset');
+  for (const [giro, i, valore] of [[giro2,0,'12,5'],[giro2,1,'6'],[giro3,0,'10']]) {
+    const campo = perClasse(giro,'campo-num')[i];
+    campo.value = valore;
+    for (const f of campo.listeners.get('input')) f({type:'input'});
+  }
+  bottoneCon(conDropset,'Spotter').clickNonAspettando();
+  assert.ok(await attendiChe(() => righeSerie().some(r => r !== conDropset && r.dataset.serieId === id)));
+  const nuova = righeSerie().find(r => r.dataset.serieId === id);
+  const [nuovo2, nuovo3] = perClasse(nuova,'riga-dropset');
+  assert.deepEqual(perClasse(nuovo2,'campo-num').map(c=>c.value),['12,5','6']);
+  assert.equal(perClasse(nuovo3,'campo-num')[0].value,'10');
+  const salvata = await db.prendi('serie',id);
+  assert.deepEqual(salvata.giri_extra.slice(0,2).map(g=>[g.peso,g.ripetizioni]),[[12.5,6],[10,null]]);
 });
