@@ -14,7 +14,7 @@ import * as db from './db.js';
 import * as sb from './supabase.js';
 import * as sync from './sync.js';
 import { el, svuota, campoNumero, campoTesto, bottone, chiediConferma, chiediTesto, avviso, numeroCambiato, schedaEvento, oraLocale, dataLeggibile, conRitardo, bottoneSu } from './ui.js';
-import { valutaCampiSerieInsoliti } from './validazione-serie.js';
+import { numeroCompleto, valutaCampiSerieInsoliti } from './validazione-serie.js';
 import { presentaRank, regoleRankChiare } from './rank-spiegato.js';
 import { registraProblema, generaReport, paginaGenerica, elencoProblemi } from './diagnostica-rapida.js';
 import { descriviConflitto, nomeCampoConflitto, valoreConflitto } from './conflitti-compatti.js';
@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=560';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=561';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=560';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=560';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=561';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=561';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3575,11 +3575,8 @@ async function vistaSeduta(zona, sedutaId) {
     }
 
     const tabella = el('div', { class: 'serie' });
-    const chiavePrev = convenzioneMisuraCarico(e.convenzione) ? 'peso' : 'peso_assistenza';
     mine.forEach((serie, i) => {
-      // il peso della serie precedente: serve al bottone "come sopra"
-      const prima = i > 0 ? mine[i - 1][chiavePrev] : null;
-      const riga = rigaSerie(serie, i + 1, confronto.righe[i], s, prima);
+      const riga = rigaSerie(serie, i + 1, confronto.righe[i], s, tabella.lastChild);
       riga.setAttribute('tabindex', '-1');
       tabella.appendChild(riga);
       tappeSerie.push({ id: serie.id, riga, nome: `${e.nome}, serie ${i + 1}` });
@@ -3749,7 +3746,27 @@ function valoriDigitatiDellaSerie(riga, serie, chiave, cardio) {
   return campi;
 }
 
-function rigaSerie(serie, numero, confronto, seduta, pesoRigaSorella = null) {
+// Il valore da copiare è quello che vedi, anche prima dell'autosalvataggio.
+function bottonePesoPrecedente(rigaPrecedente, scriviPeso) {
+  const sorgente = rigaPrecedente?.querySelector('.campo-peso');
+  if (!sorgente) return null;
+  return el('div', { class: 'passi-peso' }, [
+    bottone('come sopra', {
+      onClick: () => {
+        const valore = numeroOppureNull(sorgente.value);
+        if (valore === null) {
+          avviso('Inserisci prima il peso nella serie precedente.', { tipo: 'info' });
+          return;
+        }
+        scriviPeso(valore);
+      },
+      classe: 'passo passo-largo',
+      titolo: 'Copia il peso dalla serie precedente',
+    }),
+  ]);
+}
+
+function rigaSerie(serie, numero, confronto, seduta, rigaPrecedente = null) {
   const e = esercizioPerId(serie.esercizio_id);
   const assistenza = e && !convenzioneMisuraCarico(e.convenzione);
   const chiave = assistenza ? 'peso_assistenza' : 'peso';
@@ -3864,9 +3881,10 @@ function rigaSerie(serie, numero, confronto, seduta, pesoRigaSorella = null) {
     const totaleConCorpo = conZavorri && corpoOggi !== null
       ? corpoOggi + Number(serie[chiave] || 0)
       : null;
+    const salvaPeso = conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) }));
     const peso = campoNumero(serie[chiave], {
       etichetta: strictCurlConBarraInclusa(e) ? 'kg TOTALI (barra EZ inclusa)' : (conZavorri ? 'kg di zavorri' : (assistenza ? 'kg di assistenza' : 'kg')),
-      onCambio: conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) })),
+      onCambio: salvaPeso,
       onInvalido: (v) => avviso('Non riesco a capire il numero "' + v + '". Il campo com\'era com\'era rimane com\'era.', { tipo: 'errore' }),
     });
     peso.classList.add('campo-peso');
@@ -3881,20 +3899,12 @@ function rigaSerie(serie, numero, confronto, seduta, pesoRigaSorella = null) {
       perView[chiave] = tondo;
       GHOST_BOZZE.add(serie.id);
       aggiornaGhostDalForm(serie.seduta_id,serie.esercizio_id,serie.id);
-      aggiornaSerie(serie, { [chiave]: tondo });
+      salvaPeso.senzaRitardo(tondo);
     };
     const rigaPeso = el('div', { class: 'gruppo-peso' }, [
       peso,
       el('span', { class: 'sotto-campo', testo: strictCurlConBarraInclusa(e) ? 'TOTALE KG' : (conZavorri ? 'ZAVORRI' : (assistenza ? 'ZAVORRA' : 'KG')) }),
-      pesoRigaSorella !== null && pesoRigaSorella !== undefined
-        ? el('div', { class: 'passi-peso' }, [
-          bottone('come sopra', {
-            onClick: () => scriviPeso(pesoRigaSorella),
-            classe: 'passo passo-largo',
-            titolo: `Copia ${formattaNumero(pesoRigaSorella)} kg dalla serie precedente`,
-          }),
-        ])
-        : null,
+      bottonePesoPrecedente(rigaPrecedente, scriviPeso),
     ]);
     riga.appendChild(el('label', { class: 'campetto' }, [rigaPeso]));
     if (strictCurlConBarraInclusa(e)) {
@@ -5024,10 +5034,8 @@ async function vistaSedutaPassata(zona, sedutaId) {
       blocco.appendChild(el('p', { class: 'nota nota-chiaro', testo: 'Esercizio assistito: il numero e\' il peso di assistenza, piu\' basso = piu\' lavoro. Il volume non si calcola.' }));
     }
     const tabella = el('div', { class: 'storico-serie' });
-    const chiavePrev = convenzioneMisuraCarico(e.convenzione) ? 'peso' : 'peso_assistenza';
     serie.forEach((unaSerie, i) => {
-      const prima = i > 0 ? serie[i - 1][chiavePrev] : null;
-      tabella.appendChild(rigaStorico(unaSerie, i + 1, e, s, prima));
+      tabella.appendChild(rigaStorico(unaSerie, i + 1, e, s, tabella.lastChild));
     });
     blocco.appendChild(tabella);
     zona.appendChild(blocco);
@@ -5058,7 +5066,7 @@ async function vistaSedutaPassata(zona, sedutaId) {
 }
 
 /** Riga modificabile dello storico: si cambia un numero e si salva da solo. */
-function rigaStorico(serie, numero, e, s, pesoRigaSorella = null) {
+function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
   const serieCardio = eCardio(e);
   const assistenza = !serieCardio && !convenzioneMisuraCarico(e.convenzione);
   const chiave = assistenza ? 'peso_assistenza' : 'peso';
@@ -5108,29 +5116,22 @@ function rigaStorico(serie, numero, e, s, pesoRigaSorella = null) {
   }, [el('span', { testo: String(numero) })]));
 
   if (!serieCardio) {
+    const salvaPeso = conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) }));
     const peso = campoNumero(serie[chiave], {
-      onCambio: conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) })),
+      onCambio: salvaPeso,
     });
     peso.classList.add('campo-peso');
     const scriviPeso = (valore) => {
       const tondo = Math.round(valore * 100) / 100;
       peso.value = String(tondo).replace('.', ',');
       perView[chiave] = tondo;
-      aggiornaSerie(serie, { [chiave]: tondo });
+      salvaPeso.senzaRitardo(tondo);
     };
     riga.appendChild(el('label', { class: 'campetto' }, [
       el('div', { class: 'gruppo-peso' }, [
         peso,
         el('span', { class: 'sotto-campo', testo: assistenza ? 'ZAVORRA' : 'KG' }),
-        pesoRigaSorella !== null && pesoRigaSorella !== undefined
-          ? el('div', { class: 'passi-peso' }, [
-            bottone('come sopra', {
-              onClick: () => scriviPeso(pesoRigaSorella),
-              classe: 'passo passo-largo',
-              titolo: `Copia ${formattaNumero(pesoRigaSorella)} kg dalla serie precedente`,
-            }),
-          ])
-          : null,
+          bottonePesoPrecedente(rigaPrecedente, scriviPeso),
       ]),
     ]));
   }
@@ -8859,10 +8860,10 @@ function numeroOppureNull(v) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   const testo = String(v).trim();
-  if (testo === '') return null;
-  // sostituisce TUTTE le virgole, non solo la prima: "1,234,5" è un numero solo
-  // scritto male, e togliere una virgola sola lascerebbe "1.234,5" che non è un numero
-  const n = Number(testo.replace(/\./g, '').replace(',', '.'));
+  // I campi delle serie accettano sia punto sia virgola come decimali;
+  // non interpretare il punto come separatore delle migliaia.
+  if (testo === '' || !numeroCompleto(testo)) return null;
+  const n = Number(testo.replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 }
 

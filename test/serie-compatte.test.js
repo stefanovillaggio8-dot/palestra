@@ -292,3 +292,41 @@ test('un doppio tocco su Aggiungi serie inserisce una sola riga', async () => {
   assert.ok(await attendiChe(()=>righeSerie().length===atte+1));
   assert.equal((await db.tutti('serie')).length,atte+1);
 });
+
+test('il punto decimale non moltiplica peso e ripetizioni quando spunti subito', async () => {
+  const riga = righeSerie().find(r => !r.classList.contains('serie-fatta') && perClasse(r,'campo-peso').length);
+  assert.ok(riga);
+  const id = riga.dataset.serieId;
+  perClasse(riga,'campo-peso')[0].value = '12.5';
+  perClasse(riga,'campo-rip')[0].value = '7.5';
+  perClasse(riga,'bottone-spunta')[0].clickNonAspettando();
+  assert.ok(await attendiChe(() => righeSerie().some(r => r !== riga && r.dataset.serieId === id && r.classList.contains('serie-fatta'))));
+  const salvata = await db.prendi('serie',id);
+  assert.equal(salvata.peso,12.5);
+  assert.equal(salvata.ripetizioni,7.5);
+});
+
+test('Come sopra legge la cifra nuova e non la fa sovrascrivere dalla digitazione precedente', async () => {
+  const [prima, seconda] = righeSerie();
+  assert.ok(prima && seconda);
+  const digita = (riga, valore) => {
+    const campo = perClasse(riga,'campo-peso')[0];
+    campo.value = valore;
+    for (const f of campo.listeners.get('input')) f({type:'input'});
+    return campo;
+  };
+  digita(prima, '23,5');
+  const campoSeconda = digita(seconda, '21');
+  const copia = bottoneCon(seconda,'come sopra');
+  assert.ok(copia);
+  copia.clickNonAspettando();
+  assert.equal(campoSeconda.value,'23,5');
+  await new Promise(r=>setTimeout(r,500));
+  assert.equal((await db.prendi('serie',seconda.dataset.serieId)).peso,23.5);
+  digita(prima,'0');
+  copia.clickNonAspettando();
+  assert.equal(campoSeconda.value,'0');
+  digita(prima,'');
+  copia.clickNonAspettando();
+  assert.equal(campoSeconda.value,'0','un campo sorgente vuoto non cancella la destinazione');
+});
