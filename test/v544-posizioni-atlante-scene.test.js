@@ -48,11 +48,11 @@ test('v544: il PNG usa la stessa cella della preview senza duplicare l’effetto
 });
 test('v544: nuova cache PWA, immagini approvate v543 invariate',()=>{
   const idx=read('index.html'),sw=read('sw.js');
-  assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v559'"));
-  assert.ok(sw.includes("const VERSIONE = 'palestra-v559'"));
+  assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v560'"));
+  assert.ok(sw.includes("const VERSIONE = 'palestra-v560'"));
   for(const sheet of ['stile.css','stile-rpg.css','stile-premium.css']){
-    assert.ok(idx.includes('./'+sheet+'?v=559'),sheet);
-    assert.ok(sw.includes("'./"+sheet+"?v=559'"),sheet);
+    assert.ok(idx.includes('./'+sheet+'?v=560'),sheet);
+    assert.ok(sw.includes("'./"+sheet+"?v=560'"),sheet);
   }
   assert.ok(sw.includes("'./img/effetti/reference-scene-v543.webp?v=543'"));
 });

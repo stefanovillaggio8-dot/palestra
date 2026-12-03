@@ -3836,6 +3836,59 @@ html.animazioni-mai .barra-piena::after { animation: none; }
   -webkit-mask: none; mask: none; object-fit: cover; transform: none; filter: none;
 }
 
+
+/* Allenamento mobile: navigazione fra le serie, senza ingrandire la barra sticky. */
+.banda-cronometro.banda-seduta-mobile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 5px;
+}
+.banda-seduta-mobile .prossima-serie {
+  width: auto;
+  min-height: 44px;
+  padding: 5px 9px;
+  font-size: .79rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.banda-seduta-mobile .progresso-seduta {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 4px;
+  accent-color: #7fe0b0;
+}
+.banda-seduta-mobile [hidden], .barra-fine-serie[hidden] { display: none; }
+.riga-serie.riga-prossima-serie { border-left-color: #b7a3ff; }
+.riga-serie.riga-prossima-serie:focus-visible { outline: 2px solid #b7a3ff; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .banda-seduta-mobile #totale-sedute { display: none; }
+  .banda-seduta-mobile .cronometro { font-size: 2rem; }
+  .blocco-esercizio .titolo-esercizio {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .blocco-esercizio .titolo-esercizio h2 {
+    flex: 1 1 calc(100% - 78px);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.05rem;
+  }
+  .blocco-esercizio .titolo-esercizio :is(.bottone-guarda, .bot) {
+    width: auto;
+    min-height: 44px;
+    padding: 5px 9px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 430px) {
+  .barra-fine { padding-bottom: max(9px, env(safe-area-inset-bottom)); gap: 6px; }
+  .barra-fine-contatori { gap: 5px; flex-wrap: wrap; }
+  .barra-fine-crono { font-size: .82rem; }
+  .barra-fine .pericolo { min-height: 44px; padding: 6px 9px; font-size: .79rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:not(.animazioni-sempre) *,
   html:not(.animazioni-sempre) *::before,
