@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=561';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=562';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=561';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=561';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=562';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=562';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3712,8 +3712,8 @@ function apriComandoSerieAllenamento(serie,numero) {
  });
 }
 
-/** Legge anche l'ultima cifra non ancora arrivata nel DB (debounce 400 ms).
- * Vale solo quando si preme la spunta: durante la scrittura non c'è conferma. */
+/** La spunta conferma i numeri visibili, anche se la scrittura è ancora in coda.
+ * Mentre si digita, invece, non compare alcuna conferma. */
 function valoriDigitatiDellaSerie(riga, serie, chiave, cardio) {
   const campi = {};
   const leggi = (input) => {
@@ -3766,7 +3766,42 @@ function bottonePesoPrecedente(rigaPrecedente, scriviPeso) {
   ]);
 }
 
+// I dettagli vanno subito in coda, anche se l'utente chiude la schermata
+// prima dei 400 ms. Fino alla conferma del DB la vista usa l'ultima cifra
+// digitata, non la copia vecchia che un ridisegno potrebbe mostrare.
+const dettagliSerieInSalvataggio = new Map();
+
+function salvaDettagliSerie(serie, campi) {
+  const id = serie.id;
+  const visibili = { ...dettagliSerieInSalvataggio.get(id), ...campi };
+  dettagliSerieInSalvataggio.set(id, visibili);
+  return aggiornaSerie(serie, campi)
+    .catch((errore) => {
+      console.warn('Dettagli della serie non salvati:', errore);
+      mostraErroreBreve('Non sono riuscito a salvare i dettagli della serie. Riprova.');
+    })
+    .finally(() => {
+      if (dettagliSerieInSalvataggio.get(id) === visibili) dettagliSerieInSalvataggio.delete(id);
+    });
+}
+
+function campoAssistiteSerie(serie, suNumero) {
+  const ass = campoNumero(serie.rip_assistite, {
+    etichetta: 'ripetizioni assistite',
+    onCambio: (v) => {
+      const n = numeroOppureNull(v);
+      suNumero(n);
+      void salvaDettagliSerie(serie, { rip_assistite: n });
+    },
+  });
+  ass.classList.add('piccolo');
+  return el('label', { class: 'campetto' }, [
+    ass, el('span', { class: 'sotto-campo', testo: 'ASSISTITE' }),
+  ]);
+}
+
 function rigaSerie(serie, numero, confronto, seduta, rigaPrecedente = null) {
+  serie = { ...serie, ...dettagliSerieInSalvataggio.get(serie.id) };
   const e = esercizioPerId(serie.esercizio_id);
   const assistenza = e && !convenzioneMisuraCarico(e.convenzione);
   const chiave = assistenza ? 'peso_assistenza' : 'peso';
@@ -3881,7 +3916,7 @@ function rigaSerie(serie, numero, confronto, seduta, rigaPrecedente = null) {
     const totaleConCorpo = conZavorri && corpoOggi !== null
       ? corpoOggi + Number(serie[chiave] || 0)
       : null;
-    const salvaPeso = conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) }));
+    const salvaPeso = (v) => salvaDettagliSerie(serie, { [chiave]: numeroOppureNull(v) });
     const peso = campoNumero(serie[chiave], {
       etichetta: strictCurlConBarraInclusa(e) ? 'kg TOTALI (barra EZ inclusa)' : (conZavorri ? 'kg di zavorri' : (assistenza ? 'kg di assistenza' : 'kg')),
       onCambio: salvaPeso,
@@ -3899,7 +3934,7 @@ function rigaSerie(serie, numero, confronto, seduta, rigaPrecedente = null) {
       perView[chiave] = tondo;
       GHOST_BOZZE.add(serie.id);
       aggiornaGhostDalForm(serie.seduta_id,serie.esercizio_id,serie.id);
-      salvaPeso.senzaRitardo(tondo);
+      void salvaPeso(tondo);
     };
     const rigaPeso = el('div', { class: 'gruppo-peso' }, [
       peso,
@@ -3958,12 +3993,12 @@ function rigaSerie(serie, numero, confronto, seduta, rigaPrecedente = null) {
 
 const rip = campoNumero(serieCardio ? valoreMinutiCardioNelCampo(serie) : serie.ripetizioni, {
     etichetta: serieCardio ? 'minuti' : 'ripetizioni',
-    onCambio: conRitardo((v) => {
+    onCambio: (v) => {
       const ripetizioni = numeroOppureNull(v);
-      return aggiornaSerie(serie, serieCardio
+      return salvaDettagliSerie(serie, serieCardio
         ? { ripetizioni, durata_unita: 'minuti' }
         : { ripetizioni });
-    }),
+    },
     onInvalido: (v) => avviso('Dev\'essere un numero. Provo a lasciare com\'era.', { tipo: 'errore' }),
   });
   rip.addEventListener('input', () => {
@@ -4037,19 +4072,10 @@ const rip = campoNumero(serieCardio ? valoreMinutiCardioNelCampo(serie) : serie.
 
   const campiAssistite = el('div', { class: 'gruppo-assistite' });
   if (serie.spotter && !serieCardio) {
-    const ass = campoNumero(serie.rip_assistite, {
-      etichetta: 'ripetizioni assistite',
-      onCambio: conRitardo((v) => aggiornaSerie(serie, { rip_assistite: numeroOppureNull(v) })),
-    });
-    ass.addEventListener('input', () => {
-      const v = ass.value === '' ? null : Number(ass.value.replace(',', '.'));
-      if (v === null || Number.isFinite(v)) { perView.rip_assistite = v; scriviBadgeSpotter(); }
-    });
-    ass.classList.add('piccolo');
-    campiAssistite.appendChild(el('label', { class: 'campetto' }, [
-      ass, el('span', { class: 'sotto-campo', testo: 'ASSISTITE' }),
-    ]));
-    // il "non specificato" lo dice già il badge qui accordo alla serie
+    campiAssistite.appendChild(campoAssistiteSerie(serie, (n) => {
+      perView.rip_assistite = n;
+      scriviBadgeSpotter();
+    }));
   }
   riga.appendChild(campiAssistite);
 
@@ -4147,10 +4173,6 @@ function pulsanteDropset(serie, { perView = null } = {}) {
     onClick: async () => {
       const nuovo = !serie.dropset;
       if (perView) perView.dropset = nuovo;
-      // spento il dropset, i giri in attesa non hanno più senso: se restassero,
-      // riaccendendo il pulsante comparirebbero numeri di una serie che nel frattempo
-      // è cambiata
-      if (!nuovo) ULTIMI_GIRI.delete(serie.id);
       await aggiornaSerie(serie, { dropset: nuovo });
       if (nuovo) pulsa();
       disegna();
@@ -4162,76 +4184,28 @@ function pulsanteDropset(serie, { perView = null } = {}) {
   });
 }
 
-/**
- * I tre giri appena scritti e non ancora arrivati al database.
- *
- * Sta FUORI dalla funzione perché dentro ricreerebbe la mappa a ogni disegno e la
- * cache non servirebbe a niente. Vive solo per la durata dei salvataggi in ritardo:
- * quando il giro viene spento l'entrata sparisce, e la mappa non cresce mai oltre un
- * numero ragionevole di serie.
- */
-const ULTIMI_GIRI = new Map();
-const MAX_GIRI_IN_ATTESA = 40;
-
-function ricordaGiri(idSerie, giri) {
-  if (ULTIMI_GIRI.size >= MAX_GIRI_IN_ATTESA) {
-    const primo = ULTIMI_GIRI.keys().next().value;
-    ULTIMI_GIRI.delete(primo);
-  }
-  ULTIMI_GIRI.set(idSerie, giri);
-}
-
-/**
- * I tre giri a calo, quando il dropset È acceso.
- *
- * Stessa cosa che c'era già nella riga della scheda, ma tirata fuori in una
- * funzione: adesso c'è anche nello storico, e due copie identiche prima o poi
- * finiscono diverse.
- */
+// La stessa coda serve a seduta attiva e storico. Ogni modifica parte
+// dall'ultimo array digitato, così due campi scritti di fila non si cancellano.
 function bloccoDropset(serie) {
   const extra = el('div', { class: 'dropset' });
   extra.appendChild(el('div', { class: 'etichetta-dropset', testo: 'Dropset: aggiungi i giri successivi' }));
-  // I giri dropset si salvano UNO PER VOLTA, e ognuno deve partire dall'ultimo
-  // salvato (16/10/2026).
-  //
-  // Ste: "io spungo l'esercizio e i kg e le rep delle serie dropset (2,3,4)
-  // spariscono".
-  //
-  // IL DIFETTO: `giri` veniva letto UNA volta sola quando si disegna la riga, e ogni
-  // campo (peso del giro 2, rip del giro 2, peso del giro 3...) ricostruiva l'array da
-  // QUELLA copia vecchia. Ogni scrittura salvata conteneva quindi un solo campo
-  // modificato e tutti gli altri vuoti, e l'ultima scrittura vinceva: spariscono i
-  // valori degli altri giri. Poi, spungendo l'esercizio, la riga si ridisegna e si
-  // vede il danno.
-  //
-  // Il peso e le ripetizioni della serie normale non hanno questo problema, perché
-  // ogni campo salva il SUO campo e non un array intero.
-function giriVivi(idSerie) {
-  const viva = (V.serie || []).find((x) => x && x.id === idSerie);
-  const dalDisco = viva && Array.isArray(viva.giri_extra) ? viva.giri_extra : [];
-  return sovrapponiGiri(dalDisco, ULTIMI_GIRI.get(idSerie));
-}
-const giri = giriVivi(serie.id);
-  // UN SALVATAGGIO PER TUTTA LA RIGA: il ritardo cancellava il giro precedente,
-  // e così sparivano i valori degli altri giri (Ste, 21/10/2026)
-  const salvaGiri = conRitardo(() => aggiornaSerie(serie, { giri_extra: giriVivi(serie.id) }));
-giri.slice(0, GIRI_DROPSET).forEach((g, idx) => {
-  const gp = campoNumero(g.peso, {
-    etichetta: 'giro peso',
-    onCambio: conRitardo((v) => {
-      const prossimi = cambiaGiro(giriVivi(serie.id), idx, 'peso', v);
-      ricordaGiri(serie.id, prossimi);
-      return aggiornaSerie(serie, { giri_extra: prossimi });
-    }),
-  });
-  const gr = campoNumero(g.ripetizioni, {
-    etichetta: 'giro ripetizioni',
-    onCambio: conRitardo((v) => {
-      const prossimi = cambiaGiro(giriVivi(serie.id), idx, 'ripetizioni', v);
-      ricordaGiri(serie.id, prossimi);
-      return aggiornaSerie(serie, { giri_extra: prossimi });
-    }),
-  });
+  const giriVivi = () => {
+    const viva = V.serie.find((x) => x.id === serie.id) || serie;
+    return sovrapponiGiri(viva.giri_extra, dettagliSerieInSalvataggio.get(serie.id)?.giri_extra);
+  };
+  const salvaGiro = (idx, campo, v) => {
+    const prossimi = cambiaGiro(giriVivi(), idx, campo, v);
+    void salvaDettagliSerie(serie, { giri_extra: prossimi });
+  };
+  giriVivi().slice(0, GIRI_DROPSET).forEach((g, idx) => {
+    const gp = campoNumero(g.peso, {
+      etichetta: 'giro peso',
+      onCambio: (v) => salvaGiro(idx, 'peso', v),
+    });
+    const gr = campoNumero(g.ripetizioni, {
+      etichetta: 'giro ripetizioni',
+      onCambio: (v) => salvaGiro(idx, 'ripetizioni', v),
+    });
     extra.appendChild(el('div', { class: 'riga-dropset' }, [
       el('span', { class: 'etichetta-giro', testo: `giro ${idx + 2}` }),
       el('label', { class: 'campetto' }, [gp, el('span', { class: 'sotto-campo', testo: 'KG' })]),
@@ -5067,6 +5041,7 @@ async function vistaSedutaPassata(zona, sedutaId) {
 
 /** Riga modificabile dello storico: si cambia un numero e si salva da solo. */
 function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
+  serie = { ...serie, ...dettagliSerieInSalvataggio.get(serie.id) };
   const serieCardio = eCardio(e);
   const assistenza = !serieCardio && !convenzioneMisuraCarico(e.convenzione);
   const chiave = assistenza ? 'peso_assistenza' : 'peso';
@@ -5116,7 +5091,7 @@ function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
   }, [el('span', { testo: String(numero) })]));
 
   if (!serieCardio) {
-    const salvaPeso = conRitardo((v) => aggiornaSerie(serie, { [chiave]: numeroOppureNull(v) }));
+    const salvaPeso = (v) => salvaDettagliSerie(serie, { [chiave]: numeroOppureNull(v) });
     const peso = campoNumero(serie[chiave], {
       onCambio: salvaPeso,
     });
@@ -5125,7 +5100,7 @@ function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
       const tondo = Math.round(valore * 100) / 100;
       peso.value = String(tondo).replace('.', ',');
       perView[chiave] = tondo;
-      salvaPeso.senzaRitardo(tondo);
+      void salvaPeso(tondo);
     };
     riga.appendChild(el('label', { class: 'campetto' }, [
       el('div', { class: 'gruppo-peso' }, [
@@ -5138,12 +5113,12 @@ function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
 
   const rip = campoNumero(serieCardio ? valoreMinutiCardioNelCampo(serie) : serie.ripetizioni, {
     etichetta: serieCardio ? 'minuti' : 'ripetizioni',
-    onCambio: conRitardo((v) => {
+    onCambio: (v) => {
       const ripetizioni = numeroOppureNull(v);
-      return aggiornaSerie(serie, serieCardio
+      return salvaDettagliSerie(serie, serieCardio
         ? { ripetizioni, durata_unita: 'minuti' }
         : { ripetizioni });
-    }),
+    },
   });
   rip.classList.add('campo-rip');
   riga.appendChild(el('label', { class: 'campetto' + (serieCardio ? ' campetto-cardio' : '') }, [
@@ -5181,13 +5156,10 @@ function rigaStorico(serie, numero, e, s, rigaPrecedente = null) {
 
     const assistite = el('div', { class: 'gruppo-assistite' });
     if (perView.spotter) {
-      const ass = campoNumero(serie.rip_assistite, {
-        onCambio: conRitardo((v) => aggiornaSerie(serie, { rip_assistite: numeroOppureNull(v) })),
-      });
-      ass.classList.add('piccolo');
-      assistite.appendChild(el('label', { class: 'campetto' }, [
-        ass, el('span', { class: 'sotto-campo', testo: 'ASSISTITE' }),
-      ]));
+      assistite.appendChild(campoAssistiteSerie(serie, (n) => {
+        perView.rip_assistite = n;
+        scriviBadge();
+      }));
     }
     riga.appendChild(assistite);
     if (serie.dropset) riga.appendChild(bloccoDropset(serie));
@@ -7180,7 +7152,7 @@ async function riallineaStreakOnline() {
       if (r.fatto && !r.conflitti) await aggiornaStreakDaCloud({forza:true});
       if (account !== accountAttivo()) return;
       const editando = document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
-      if (!editando && !/^#\/allenamento/.test(location.hash || '')) disegna();
+      if (!editando && !/^#\/seduta\//.test(location.hash || '')) disegna();
     } catch (err) { console.warn('Riallineamento streak:',err?.message || err); }
     finally { promessaRiallineamentoStreak = null; }
   })();

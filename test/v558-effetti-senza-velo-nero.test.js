@@ -61,9 +61,9 @@ test('v558: PNG composites brightened atmosphere and screened VFX before hero',(
 
 test('v558: cache and module version match the new 3-layer composition',()=>{
  const index=read('index.html'),sw=read('sw.js'),app=read('src/app.js'),ui=read('src/rpg-atelier-ui.js');
- assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v561'"));
- assert.ok(sw.includes("const VERSIONE = 'palestra-v561'"));
- assert.ok(index.includes('stile-rpg.css?v=561'));
- assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=561'));
- assert.ok(ui.includes('./rpg-atelier.js?v=561'));
+ assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v562'"));
+ assert.ok(sw.includes("const VERSIONE = 'palestra-v562'"));
+ assert.ok(index.includes('stile-rpg.css?v=562'));
+ assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=562'));
+ assert.ok(ui.includes('./rpg-atelier.js?v=562'));
 });

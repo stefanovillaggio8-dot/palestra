@@ -49,9 +49,9 @@ test('v557: PNG export composites v542 atmosphere and v548 light on the same cel
 
 test('v557: PWA service worker and import cache are synchronized',()=>{
  const sw=read('sw.js'),idx=read('index.html'),app=read('src/app.js'),ui=read('src/rpg-atelier-ui.js');
- assert.ok(sw.includes("const VERSIONE = 'palestra-v561'"));
- assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v561'"));
- assert.ok(idx.includes('stile-rpg.css?v=561'));
- assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=561'));
- assert.ok(ui.includes('./rpg-atelier.js?v=561'));
+ assert.ok(sw.includes("const VERSIONE = 'palestra-v562'"));
+ assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v562'"));
+ assert.ok(idx.includes('stile-rpg.css?v=562'));
+ assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=562'));
+ assert.ok(ui.includes('./rpg-atelier.js?v=562'));
 });

@@ -41,9 +41,9 @@ test('v555: no double frame and compatible PWA cache refresh',()=>{
   const app=read('src/app.js'),ui=read('src/rpg-atelier-ui.js');
   assert.ok(css.includes('.aura-preview-reference-scene .personaggio-scena'));
   assert.ok(css.includes('width:min(67.5%,275px)!important'));
-  assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v561'"));
-  assert.ok(sw.includes("const VERSIONE = 'palestra-v561'"));
-  assert.ok(idx.includes('stile-rpg.css?v=561'));
-  assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=561'));
-  assert.ok(ui.includes('./rpg-atelier.js?v=561'));
+  assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v562'"));
+  assert.ok(sw.includes("const VERSIONE = 'palestra-v562'"));
+  assert.ok(idx.includes('stile-rpg.css?v=562'));
+  assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=562'));
+  assert.ok(ui.includes('./rpg-atelier.js?v=562'));
 });
