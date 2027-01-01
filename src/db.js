@@ -439,19 +439,29 @@ export async function svuotaTutto() {
 /**
  * La seduta aperta di UNA persona.
  *
- * Il parametro `versioneId` non è una pignoleria: le sedute NON hanno un campo
- * account (l'app le separa a runtime versione → scheda), quindi senza filtrare qui
- * una seduta lasciata aperta dal profilo di Luca blocca l'avvio per TUTTI gli altri
- * profili sullo stesso dispositivo. E quella è esattamente la situazione per cui
- * Ste ha scritto questa app ("questa app devo darla pure a dei miei compagni").
+ * Se è nota la scheda, cerchiamo tutte le sue versioni: una seduta aperta
+ * prima di un aggiornamento deve rimanere riprendibile. Il suo scheda_id
+ * esplicito è prioritario; per le righe storiche senza scheda_id usiamo solo
+ * versioni che appartengono alla scheda. Il filtro versioneId resta compatibile
+ * per i chiamanti che non specificano la scheda.
  *
  * Se ci sono più sedute aperte (può succedere con due tocchi veloci), restituisce
  * la PIÙ RECENTE e non una a caso: altrimenti l'app ti mostrava un allenamento
  * vecchio mentre quello che hai davanti è un altro.
  */
-export async function sedutaInCorso(versioneId = null) {
+export async function sedutaInCorso(versioneId = null, schedaId = null) {
+  if (!schedaId && !versioneId) return null;
   const righe = await perIndice('sedute', 'stato', 'in_corso');
-  const mie = versioneId ? righe.filter((s) => s.versione_id === versioneId) : righe;
+  let mie;
+  if (schedaId) {
+    const versioni = new Set(righe.some((s) => !s.scheda_id)
+      ? (await perIndice('versioni', 'scheda_id', schedaId)).map((v) => v.id)
+      : []);
+    mie = righe.filter((s) => s.scheda_id === schedaId ||
+      (!s.scheda_id && versioni.has(s.versione_id)));
+  } else {
+    mie = righe.filter((s) => s.versione_id === versioneId);
+  }
   if (!mie.length) return null;
   return mie
     .slice()

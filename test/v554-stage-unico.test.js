@@ -39,9 +39,9 @@ test('v554: no clipping or overlap for all five original effect scenes at phone 
 
 test('v554: PWA and CSS versions are updated without changing original atlas',()=>{
   const index=read('index.html'),sw=read('sw.js'),app=read('src/app.js');
-  assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v564'"));
-  assert.ok(sw.includes("const VERSIONE = 'palestra-v564'"));
-  assert.ok(index.includes('./stile-rpg.css?v=564'));
-  assert.ok(app.includes("./rpg-reference-compositing-v539.js?v=564"));
+  assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v565'"));
+  assert.ok(sw.includes("const VERSIONE = 'palestra-v565'"));
+  assert.ok(index.includes('./stile-rpg.css?v=565'));
+  assert.ok(app.includes("./rpg-reference-compositing-v539.js?v=565"));
   assert.ok(sw.includes("'./img/effetti/approved-environments-v548.webp?v=548'"));
 });
