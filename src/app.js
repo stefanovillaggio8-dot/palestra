@@ -7951,10 +7951,10 @@ export function bloccoCalendario(profilo, st) {
   // prima seduta è di marzo 2026) gennaio e febbraio sparivano dal calendario, e
   // se in quei due mesi ti eri allenato i tuoi giorni verdi non c'erano.
   const primoGiorno = giorniFatti.size ? [...giorniFatti].sort()[0] : oggi;
-  const primoMese = Number(primoGiorno.slice(5, 7));
   // Una prima seduta in un anno precedente non determina il mese di partenza
   // del nuovo anno: gennaio deve restare accessibile anche al cambio d'anno.
-  const meseIniziale = (anno === oggiAnno && Number(primoGiorno.slice(0, 4)) === oggiAnno) ? primoMese : 1;
+  const primoMese = Number(primoGiorno.slice(0, 4)) === oggiAnno ? Number(primoGiorno.slice(5, 7)) : 1;
+  const meseIniziale = (anno === oggiAnno) ? primoMese : 1;
   const griglia = el('div', { class: 'calendario-anno' });
   for (let m = meseIniziale; m <= 12; m++) {
     griglia.appendChild(bloccoMese(anno, m, previsti, giorniFatti, oggi));
