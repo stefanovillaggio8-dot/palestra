@@ -69,6 +69,10 @@ export function confrontoGiorno({
 
   // la seduta di un mese fa sullo stesso giorno
   const vecchia = seduteFinite(sedute).find((s) => {
+    // Una stessa data e lo stesso esercizio non identificano il giorno
+    // della scheda: schede diverse possono avere esercizi in comune.
+    if (!seduta.giorno_id || s.giorno_id !== seduta.giorno_id) return false;
+    if (seduta.scheda_id && s.scheda_id && s.scheda_id !== seduta.scheda_id) return false;
     const g = giorniDi(s.data, seduta.data);
     return g !== null && g >= giorni && g < giorni + 12;
   });
