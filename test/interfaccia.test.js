@@ -63,7 +63,7 @@ async function contaSerie(sedutaId, esercizioId) {
 
 /** Una seduta aperta, creata se non c'e' gia'. Ogni test parte da solo. */
 async function assicuratiSeduta() {
-  let aperta = await db.sedutaInCorso();
+  let aperta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (!aperta) {
     const v = (await db.tutti('versioni'))[0];
     aperta = await apriSeduta({ scheda_id: SCHEDA_ID, versione: v, giorno: v.snapshot.giorni[0] });
@@ -295,7 +295,7 @@ test('6. "Allenamento finito" chiede conferma e poi salva la durata', async () =
   fine.clickNonAspettando();
   await attendiChe(() => perClasse(document.body, 'dialogo').length === 1);
 
-  const ancoraAperta = await db.sedutaInCorso();
+  const ancoraAperta = await db.sedutaInCorso(null, SCHEDA_ID);
   assert.ok(ancoraAperta, 'finche\' non confermo la seduta resta aperta');
 
   const dialogo = perClasse(document.body, 'dialogo')[0];
@@ -308,7 +308,7 @@ test('6. "Allenamento finito" chiede conferma e poi salva la durata', async () =
   assert.equal(chiusa.stato, 'completata');
   assert.ok(Number.isInteger(chiusa.durata_secondi));
   assert.ok(chiusa.ora_fine, 'l\'ora di fine e\' salvata');
-  assert.equal(await db.sedutaInCorso(), null, 'non resta nessuna seduta attiva');
+  assert.equal(await db.sedutaInCorso(null, SCHEDA_ID), null, 'non resta nessuna seduta attiva');
 });
 
 test('6b. non si possono aprire due allenamenti insieme', async () => {
@@ -387,7 +387,7 @@ test('10. eliminare una serie la mette nel cestino', async () => {
 
 test('11. dopo l\'allenamento ti chiede se aggiornare la scheda, e funziona', async () => {
   // chiudo qualsiasi seduta rimasta aperta dai test precedenti
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (rimasta) await chiudiSeduta(rimasta.id);
 
   const v = (await db.tutti('versioni')).sort((a, b) => b.numero - a.numero)[0];
@@ -471,7 +471,7 @@ test('1b. ogni giorno si puo\' aprire senza iniziare l\'allenamento', async () =
 
   // siamo sulla schermata del giorno
   assert.match(app.textContent, /Stai solo guardando/, 'avvisa che non parte nessun allenamento');
-  assert.equal(await db.sedutaInCorso(), null, 'nessun allenamento aperto');
+  assert.equal(await db.sedutaInCorso(null, SCHEDA_ID), null, 'nessun allenamento aperto');
   assert.equal(perClasse(app, 'cronometro').length, 0, 'il cronometro NON e\' partito');
   assert.equal((await db.tutti('sedute')).length, prima.length, 'non e\' stata creata nessuna seduta');
 });
@@ -523,7 +523,7 @@ test('1e. trazioni e dips mostrano i zavorri, non l\'assistenza', async () => {
 });
 
 test('13. la spunta segna la serie come fatta, verde la riga, e si toglie', async () => {
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (!rimasta) await assicuratiSeduta();
   const seduta = await assicuratiSeduta();
   const serie = serieDiEsercizio(await db.tutti('serie'), seduta.id, 'ex-chest-press');
@@ -606,7 +606,7 @@ test('15. se aggiungi una serie la proposta dice che ne hai aggiunta una', async
 });
 
 test('16. mettere solo lo spotter fa comunque comparire la conferma', async () => {
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (rimasta) await chiudiSeduta(rimasta.id);
   const v = (await db.tutti('versioni')).sort((a, b) => b.numero - a.numero)[0];
   const giorno2 = v.snapshot.giorni[1];
@@ -766,7 +766,7 @@ test('25. dopo aver allenato col spotter, la scheda lo segna con la spunta', asy
   // Ste: "quando vado per vedere la mia scheda deve spuntarmi pure se ho fatto
   // delle rep con lo spotter". La scheda iniziale NON ha lo spotter: il tag
   // compare solo DOPO che hai allenato col spotter e confermato l'aggiornamento.
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (rimasta) await chiudiSeduta(rimasta.id);
   const v = (await db.tutti('versioni')).sort((a, b) => b.numero - a.numero)[0];
   const giorno = v.snapshot.giorni[1];
@@ -804,7 +804,7 @@ test('26. spotter e "Allenamento finito" di fila: la conferma compare lo stesso'
   // Il caso reale: si tocca lo spotter e subito si preme "finito", senza
   // aspettare. Il salvataggio e' ancora in volo: senza aspettaSalvataggi la
   // scheda risulterebbe "niente di nuovo" e la conferma non arriverebbe.
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (rimasta) await chiudiSeduta(rimasta.id);
   const v = (await db.tutti('versioni')).sort((a, b) => b.numero - a.numero)[0];
   const giorno = v.snapshot.giorni[1];
@@ -856,9 +856,9 @@ test('28. se un giorno cambio nome non viene riscritto', async () => {
 });
 
 test('29. durante la seduta vedi a che punto sei e dove ti trovi', async () => {
-  const rimasta = await db.sedutaInCorso();
+  const rimasta = await db.sedutaInCorso(null, SCHEDA_ID);
   if (!rimasta) await assicuratiSeduta();
-  const seduta = await db.sedutaInCorso();
+  const seduta = await db.sedutaInCorso(null, SCHEDA_ID);
   globalThis.window.location.hash = '#/seduta/' + seduta.id;
   await attendiChe(() => perClasse(app, 'cronometro').length === 1 && perClasse(app, 'blocco-esercizio').length >= 1);
 
@@ -904,7 +904,7 @@ test('30. le note della seduta si ritrovano dopo, nello storico', async () => {
 });
 
 test('31. "come sopra" copia il peso della serie precedente', async () => {
-  const seduta = await db.sedutaInCorso() || await assicuratiSeduta();
+  const seduta = await db.sedutaInCorso(null, SCHEDA_ID) || await assicuratiSeduta();
   globalThis.window.location.hash = '#/seduta/' + seduta.id;
   await attendiChe(() => perClasse(app, 'cronometro').length === 1 && perClasse(app, 'riga-serie').length >= 2);
 

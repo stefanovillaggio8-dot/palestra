@@ -71,17 +71,17 @@ test('9/11. inizio allenamento, cronometro, fine allenamento con durata', async 
 });
 
 test('una sola seduta attiva per volta', async () => {
-  const gia = await db.sedutaInCorso();
+  const gia = await db.sedutaInCorso(null, SCHEDA_ID);
   assert.equal(gia, null, 'la seduta precedente e\' stata chiusa');
   const s1 = await db.salva('sedute', {
     id: nuovoId(), scheda_id: SCHEDA_ID, versione_id: 'ver-1', giorno_id: 'giorno-2',
     nome_giorno: 'giorno 2', data: '2026-10-04', ora_inizio: new Date().toISOString(), stato: 'in_corso',
   });
-  assert.ok((await db.sedutaInCorso()).id === s1.id);
+  assert.ok((await db.sedutaInCorso(null, SCHEDA_ID)).id === s1.id);
 });
 
 test('1/2. 7,5 e 7.5 finiscono nel database come 7.5', async () => {
-  const seduta = await db.sedutaInCorso();
+  const seduta = await db.sedutaInCorso(null, SCHEDA_ID);
   const perChiave = (testo) => {
     const n = analizzaDecimale(testo);
     return Number(String(n).replace(',', '.'));
@@ -104,7 +104,7 @@ test('1/2. 7,5 e 7.5 finiscono nel database come 7.5', async () => {
 });
 
 test('3/4/5/6. spotter, assistite, assistite non specificate, decimali + spotter', async () => {
-  const seduta = await db.sedutaInCorso();
+  const seduta = await db.sedutaInCorso(null, SCHEDA_ID);
   const conAss = await db.salva('serie', {
     id: nuovoId(), seduta_id: seduta.id, esercizio_id: 'ex-dumbbell-bench-pull', ordine: 1,
     peso: 45, ripetizioni: 7.5, spotter: true, rip_assistite: 2,
@@ -128,7 +128,7 @@ test('3/4/5/6. spotter, assistite, assistite non specificate, decimali + spotter
 test('il dropset ha 3 posti in piu\' oltre a peso e ripetizioni', async () => {
   const giri = [{ peso: 20, ripetizioni: 8 }, { peso: 17.5, ripetizioni: 6 }, { peso: 15, ripetizioni: 9 }];
   const s = await db.salva('serie', {
-    id: nuovoId(), seduta_id: (await db.sedutaInCorso()).id, esercizio_id: 'ex-wrist-curl', ordine: 1,
+    id: nuovoId(), seduta_id: (await db.sedutaInCorso(null, SCHEDA_ID)).id, esercizio_id: 'ex-wrist-curl', ordine: 1,
     peso: 25, ripetizioni: 6, spotter: false, rip_assistite: null, dropset: true, giri_extra: giri,
   });
   const riletta = await db.prendi('serie', s.id);
@@ -203,7 +203,7 @@ test('i dropset non perdono i campi degli altri giri quando si scrive un campo s
 });
 
 test('7. le note si salvano e si rileggono', async () => {
-  const seduta = await db.sedutaInCorso();
+  const seduta = await db.sedutaInCorso(null, SCHEDA_ID);
   const notaEsercizio = await db.salva('note', {
     id: 'nota-' + seduta.id + '-ex-chest-press', livello: 'esercizio_seduta',
     esercizio_id: 'ex-chest-press', seduta_id: seduta.id, testo: 'oggi il cavo era diverso',
@@ -224,7 +224,7 @@ test('7. le note si salvano e si rileggono', async () => {
 });
 
 test('19/20. modificare la scheda crea una versione nuova e non tocca le sedute', async () => {
-  const sedutaPrima = await db.sedutaInCorso();
+  const sedutaPrima = await db.sedutaInCorso(null, SCHEDA_ID);
   const versionePrima = await db.prendi('versioni', 'ver-1');
   const eserciziPrima = versionePrima.snapshot.giorni[0].esercizi.length;
 
