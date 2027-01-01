@@ -270,6 +270,12 @@ export async function salva(tabella, riga, { segna = true, seguiErrore = false }
   const m = await apriDb();
   const base = riga.id || uuid();
   const esistente = await m.prendi(tabella, base);
+  return m.scrivi(tabella, preparaSalvataggio(riga, base, esistente, { segna, seguiErrore }));
+}
+
+// La stessa composizione/revisione serve anche quando modifica e lettura
+// devono stare nella medesima transazione, senza sovrascrivere una riga fresca.
+function preparaSalvataggio(riga, base, esistente, { segna, seguiErrore }) {
   const completa = {
     ...esistente,
     ...riga,
@@ -318,7 +324,24 @@ export async function salva(tabella, riga, { segna = true, seguiErrore = false }
     completa.sync = riga.sync || 'pulito';
     completa.base_rev = Number(riga.base_rev || completa.rev);
   }
-  return m.scrivi(tabella, completa);
+  return completa;
+}
+
+/** Cambia solo i campi indicati di una seduta già esistente e non eliminata.
+ * Legge, compone e scrive dentro la stessa transazione; nessuna ricreazione
+ * da una copia obsoleta dell'interfaccia. La funzione può rifiutare con null.
+ */
+export async function modificaSeduta(id, trasforma) {
+  let salvata = null;
+  const ok = await aggiornaSe('sedute', id,
+    (attuale) => !!attuale && !attuale.eliminata,
+    (attuale) => {
+      const campi = trasforma(attuale);
+      if (!campi) return null;
+      salvata = preparaSalvataggio(campi, id, attuale, { segna: true, seguiErrore: false });
+      return salvata;
+    });
+  return ok ? salvata : null;
 }
 
 export async function prendi(tabella, id) {

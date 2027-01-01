@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=566';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=567';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=566';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=566';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=567';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=567';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3646,10 +3646,14 @@ function riassuntoTesto(seduta, esercizio) {
 async function aggiornaNotaSeduta(sedutaId, testo) {
   const s = V.sedute.find((x) => x.id === sedutaId);
   if (!s) return;
-  // aggiorno l'oggetto DENTRO l'array, invece di sostituirlo: così anche le
-  // schermate aperte (che tengono il riferimento vecchio) vedono la nota nuova
-  s.note = testo;
-  await db.salva('sedute', { ...s, note: testo });
+  // La nota non deve riscrivere stato, durata o proprietario dalla vecchia
+  // schermata: una chiusura o sincronizzazione può essere già avvenuta.
+  const salvata = await db.modificaSeduta(sedutaId, () => ({ note: testo }));
+  if (!salvata) return;
+  // Teniamo aggiornato il riferimento della schermata e quello ricaricato.
+  s.note = salvata.note;
+  const attuale = V.sedute.find((x) => x.id === sedutaId);
+  if (attuale) attuale.note = salvata.note;
 }
 
 function ultimaSedutaConEsercizio(esercizioId, escludiSedutaId) {
@@ -4463,19 +4467,22 @@ async function finisceAllenamento(s) {
   // I Rank di ADESSO, prima che la seduta diventi "completata". Servono per il
   // confronto alla fine: È l'unico modo di sapere se qualcosa È cambiato davvero.
   const rankPrima = mappaRank(V.esercizi, serieMie(), seduteMie());
-  // IMPORTANTE: rileggo la seduta dal database invece di usare la copia che
-  // avevo in mano. Se nel frattempo hai scritto qualcosa (per esempio le note
-  // della seduta), con la copia vecchia verrebbe cancellato: era successo, la
-  // nota spariva appena finivi l'allenamento.
-  const fresca = (await db.prendi('sedute', s.id)) || s;
+  // Lettura e chiusura nella stessa transazione: non perdere una nota
+  // arrivata nel frattempo e non ricreare una seduta rimossa o già chiusa.
   const oraFine = new Date();
-  const secondiRivalutati = secondiDiAllenamento({ ...fresca, ora_fine: null }, oraFine, Math.floor);
-  await db.salva('sedute', {
-    ...fresca,
-    ora_fine: oraFine.toISOString(),
-    durata_secondi: secondiRivalutati,
-    stato: 'completata',
+  const fresca = await db.modificaSeduta(s.id, (attuale) => {
+    if (attuale.stato !== 'in_corso') return null;
+    return {
+      ora_fine: oraFine.toISOString(),
+      durata_secondi: secondiDiAllenamento({ ...attuale, ora_fine: null }, oraFine, Math.floor),
+      stato: 'completata',
+    };
   });
+  if (!fresca) {
+    avviso('Allenamento già concluso o non più disponibile.', { tipo: 'info' });
+    return;
+  }
+  const secondiRivalutati = fresca.durata_secondi;
   s.note = fresca.note;
   await ricaricaTutto();
   // il gioco: record, rank, LP, streak, Aura e traguardi. Tutto calcolato

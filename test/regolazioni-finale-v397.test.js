@@ -71,7 +71,10 @@ test('UI: fine allenamento salva prima e mostra la scena solo dopo l eventuale a
  const app=read('src/app.js');
  const a=app.indexOf('async function finisceAllenamento('),b=app.indexOf('\n/**',a+20);
  const finish=app.slice(a,b);
- assert.ok(finish.indexOf("db.salva('sedute'")<finish.indexOf('mostraFinaleCinematico'));
+ const salvataggio=finish.indexOf('await db.modificaSeduta(');
+ const premi=finish.indexOf('await assegnaRicompense');
+ const finale=finish.indexOf('mostraFinaleCinematico');
+ assert.ok(salvataggio>=0&&premi>salvataggio&&finale>premi);
  assert.ok(finish.indexOf('await proponiAggiornamentoScheda')<finish.indexOf('mostraFinaleCinematico'));
  assert.match(finish,/const premiAllenamento = await assegnaRicompense/);
  assert.match(finish,/riassuntoFinaleAllenamento/);
