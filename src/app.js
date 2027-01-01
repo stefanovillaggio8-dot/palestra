@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=563';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=564';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=563';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=563';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=564';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=564';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3475,9 +3475,24 @@ async function vistaSeduta(zona, sedutaId) {
   // ripetizioni sono state assistite: niente da mettere qui sotto.
   // Il conteggio si vede nella pagina dell'esercizio e nei Progressi.
 
-  const snap = (versioneCorrente() || {}).snapshot || { giorni: [] };
-  const giorno = (snap.giorni || []).find((g) => g.id === s.giorno_id);
-  if (!giorno) { zona.appendChild(el('p', { testo: 'Non trovo il giorno di questa seduta.' })); return; }
+  // Una seduta conserva la versione con cui è stata aperta, anche se la
+  // scheda corrente cambia (ad esempio per una sincronizzazione da un altro dispositivo).
+  const versioneSeduta = versioniDellaPersona().find((v) => v.id === s.versione_id);
+  const snap = versioneSeduta?.snapshot;
+  let giorno = (snap?.giorni || []).find((g) => g.id === s.giorno_id);
+  if (!giorno) {
+    // Se manca lo snapshot originale, non inventiamo esercizi dalla scheda
+    // nuova: le serie realmente salvate in questa seduta restano accessibili.
+    const eserciziSalvati = [...new Set(V.serie.filter(
+      (x) => x.seduta_id === s.id && !x.eliminata
+    ).map((x) => x.esercizio_id))];
+    if (!eserciziSalvati.length) {
+      zona.appendChild(el('p', { testo: 'Non trovo il giorno di questa seduta.' }));
+      return;
+    }
+    giorno = { esercizi: eserciziSalvati.map((esercizio_id) => ({ esercizio_id })) };
+    zona.appendChild(el('p', { class: 'nota', testo: 'Versione originale non disponibile: mostro solo gli esercizi con serie salvate.' }));
+  }
 
   // Non È async: filtra solo l'elenco che hai già in memoria.
   const serieDi = (esercizioId) => V.serie

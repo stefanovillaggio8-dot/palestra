@@ -47,10 +47,10 @@ test('v559: exported PNG uses the same old complete energy center, then original
 });
 test('v559: PWA cache matches the new effect compositor',()=>{
  const sw=read('sw.js'),idx=read('index.html'),app=read('src/app.js'),ui=read('src/rpg-atelier-ui.js');
- assert.ok(sw.includes("const VERSIONE = 'palestra-v563'"));
- assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v563'"));
- assert.ok(idx.includes('stile-rpg.css?v=563'));
- assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=563'));
- assert.ok(ui.includes('./rpg-atelier.js?v=563'));
+ assert.ok(sw.includes("const VERSIONE = 'palestra-v564'"));
+ assert.ok(idx.includes("PALESTRA_VERSIONE = 'palestra-v564'"));
+ assert.ok(idx.includes('stile-rpg.css?v=564'));
+ assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=564'));
+ assert.ok(ui.includes('./rpg-atelier.js?v=564'));
  assert.ok(sw.includes('effetti-reference-v536.webp?v=536'));
 });
