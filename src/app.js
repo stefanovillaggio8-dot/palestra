@@ -26,7 +26,7 @@ import {
 import { confrontaEsercizio, riassuntoEsercizio, NON_DISPONIBILE } from './confronto.js';
 import { erroreInvitoDefinitivo, scartaInvitoNonUtilizzabile } from './inviti-pendenti.js';
 import { calcolaRankDiProva } from './prova-rank.js';
-import { indiceProssimoGiorno, prossimoOrdine, apriSeduta, nuovaSerie, seduteFinite, eFatta, commutaFatta, pulsa, segnaAspettoFatto, registra, REGISTRO, cambiaSerie, etichettaSpotterSerie, aspettaSalvataggi, cambiaGiro, sovrapponiGiri } from './sedute.js';
+import { indiceProssimoGiorno, prossimoOrdine, apriSeduta, nuovaSerie, seduteFinite, eFatta, commutaFatta, pulsa, segnaAspettoFatto, registra, REGISTRO, cambiaSerie, etichettaSpotterSerie, aspettaSalvataggi, cambiaGiro, sovrapponiGiri, secondiDiAllenamento } from './sedute.js';
 import {
   MODALITA, raccogliPerEsercizio, proposta as propostaAggiornamento, notaSulNumeroSerie,
   riassuntoSpotter,
@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=565';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=566';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=565';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=565';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=566';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=566';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -3392,7 +3392,7 @@ async function vistaSeduta(zona, sedutaId) {
     // Durante standby iPhone non ricostruire la schermata in background.
     // Il cronometro usa Date.now(): al ritorno mostra il tempo corretto.
     if (document.visibilityState === 'hidden') return;
-    const secondi = Math.floor((Date.now() - new Date(s.ora_inizio).getTime()) / 1000);
+    const secondi = secondiDiAllenamento({ ...s, ora_fine: null }, new Date(), Math.floor);
     const c = document.getElementById('cronometro');
     if (c) c.textContent = formattaCronometro(secondi);
     const t = document.getElementById('totale-sedute');
@@ -4447,7 +4447,7 @@ async function aggiornaSerie(serie, campi) {
 }
 
 async function finisceAllenamento(s) {
-  const secondi = Math.floor((Date.now() - new Date(s.ora_inizio).getTime()) / 1000);
+  const secondi = secondiDiAllenamento({ ...s, ora_fine: null }, new Date(), Math.floor);
   const ok = await chiediConferma(
     'Allenamento finito?',
     `Durata totale: ${formattaDurata(secondi)}. Salvando non potrai piu\' modificare l\'ora di inizio e fine, ma i dati delle serie restano modificabili.`,
@@ -4468,10 +4468,11 @@ async function finisceAllenamento(s) {
   // della seduta), con la copia vecchia verrebbe cancellato: era successo, la
   // nota spariva appena finivi l'allenamento.
   const fresca = (await db.prendi('sedute', s.id)) || s;
-  const secondiRivalutati = Math.floor((Date.now() - new Date(fresca.ora_inizio).getTime()) / 1000);
+  const oraFine = new Date();
+  const secondiRivalutati = secondiDiAllenamento({ ...fresca, ora_fine: null }, oraFine, Math.floor);
   await db.salva('sedute', {
     ...fresca,
-    ora_fine: new Date().toISOString(),
+    ora_fine: oraFine.toISOString(),
     durata_secondi: secondiRivalutati,
     stato: 'completata',
   });

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { secondiDiAllenamento } from '../src/sedute.js';
 
 const src = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 const start = src.indexOf('async function vistaSeduta(');
@@ -44,7 +45,7 @@ async function render({current, pinned, rows, includePinned=true}) {
     localStorage:{getItem:()=>null}, clearInterval(){}, setInterval:()=>1,
     db:{tutti:async()=>rows, salva:async()=>{writes++;throw new Error('unexpected write');}},
     el, bottone:label=>{if(label==='+ Aggiungi serie') addSeriesButtons++; return el('button',{testo:label});}, campoTesto:()=>el('textarea'),
-    oraLocale:()=>'', formattaCronometro:()=>'', formattaDurata:()=>'', eFatta:r=>r.stato==='fatta',
+    oraLocale:()=>'', formattaCronometro:()=>'', formattaDurata:()=>'', secondiDiAllenamento, eFatta:r=>r.stato==='fatta',
     svuota:n=>{n.children.length=0;}, ghostAttivoPerAccount:()=>false, conRitardo:f=>f,
     versioneCorrente:()=>current, schedaAttivaId:()=> 'plan',
     esercizioPerId:id=>({id,nome:id,convenzione:'macchina'}), ultimaSedutaConEsercizio:()=>null,

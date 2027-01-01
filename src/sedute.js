@@ -319,11 +319,14 @@ export async function chiudiSeduta(idSeduta, oraFine = new Date()) {
 }
 
 /** Secondi passati dall'inizio della seduta, anche dopo chiusura e riapertura. */
-export function secondiDiAllenamento(seduta, adesso = new Date()) {
+export function secondiDiAllenamento(seduta, adesso = new Date(), arrotonda = Math.round) {
   if (!seduta || !seduta.ora_inizio) return 0;
   const inizio = new Date(seduta.ora_inizio).getTime();
   const fine = seduta.ora_fine ? new Date(seduta.ora_fine).getTime() : adesso.getTime();
-  return Math.max(0, Math.round((fine - inizio) / 1000));
+  // Backup o sincronizzazione possono portare una data assente o non valida:
+  // non lasciare entrare NaN nelle durate salvate e nei contatori.
+  if (!Number.isFinite(inizio) || !Number.isFinite(fine)) return 0;
+  return Math.max(0, arrotonda((fine - inizio) / 1000));
 }
 
 /** Le serie di un esercizio dentro una seduta, in ordine. */
