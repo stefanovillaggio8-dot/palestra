@@ -104,7 +104,9 @@ export function valutaCampiSerieInsoliti(campi = {}, serie = {}, storico = [], {
         const trovato = valutaNumeroInsolito({
           campo, valore:g[campo],
           precedente:alCompletamento ? null : (vecchio[campo] ?? (campo === 'peso' ? serie.peso : serie.ripetizioni)),
-          storico:[],
+          storico:alCompletamento && (campi.dropset ?? serie.dropset) === true
+            ? storico.filter(s => s?.dropset === true).map(s => s.giri_extra?.[i]?.[campo])
+            : [],
         });
         if (trovato) controlli.push({...trovato, messaggio:`Dropset, giro ${i+2}. ${trovato.messaggio}`});
       }

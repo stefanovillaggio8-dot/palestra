@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=562';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=563';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=562';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=562';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=563';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=563';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -7951,7 +7951,9 @@ export function bloccoCalendario(profilo, st) {
   // prima seduta è di marzo 2026) gennaio e febbraio sparivano dal calendario, e
   // se in quei due mesi ti eri allenato i tuoi giorni verdi non c'erano.
   const primoGiorno = giorniFatti.size ? [...giorniFatti].sort()[0] : oggi;
-  const primoMese = Number(primoGiorno.slice(5, 7));
+  // Una prima seduta in un anno precedente non determina il mese di partenza
+  // del nuovo anno: gennaio deve restare accessibile anche al cambio d'anno.
+  const primoMese = Number(primoGiorno.slice(0, 4)) === oggiAnno ? Number(primoGiorno.slice(5, 7)) : 1;
   const meseIniziale = (anno === oggiAnno) ? primoMese : 1;
   const griglia = el('div', { class: 'calendario-anno' });
   for (let m = meseIniziale; m <= 12; m++) {

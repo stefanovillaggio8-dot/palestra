@@ -141,3 +141,36 @@ test('M7. un mese fa quanto? trenta giorni', () => {
   });
   assert.equal(troppoPresto, null, '29 giorni non sono un mese');
 });
+test('M8. una seduta più recente del giorno sbagliato non oscura quella giusta', () => {
+  const adesso = seduta('now', '2026-10-04', 'giorno-1');
+  const sbagliata = seduta('wrong', '2026-09-04', 'giorno-2');
+  const giusta = seduta('right', '2026-09-02', 'giorno-1');
+  const result = confrontoGiorno({seduta: adesso, sedute: [adesso, sbagliata, giusta],
+    serie: [serie('n','now',chest.id,45,8),serie('wrong','wrong',chest.id,65,8),serie('right','right',chest.id,35,8)],
+    esercizi: [chest], peso: 66});
+  assert.equal(result?.dataRiferimento, '2026-09-02');
+  assert.equal(result?.quanteMeglio, 1);
+});
+
+test('M9. nessun confronto con un giorno diverso, anche se ha lo stesso esercizio', () => {
+  const adesso = seduta('now', '2026-10-04', 'giorno-1');
+  const sbagliata = seduta('wrong', '2026-09-04', 'giorno-2');
+  const result = confrontoGiorno({seduta: adesso, sedute: [adesso, sbagliata],
+    serie: [serie('n','now',chest.id,45,8),serie('v','wrong',chest.id,35,8)],
+    esercizi: [chest], peso: 66});
+  assert.equal(result, null);
+});
+
+test('M10. non incrocia schede differenti anche con lo stesso identificativo giorno', () => {
+  const adesso = {...seduta('now', '2026-10-04', 'giorno-1'),scheda_id:'A'};
+  const sbagliata = {...seduta('wrong', '2026-09-04', 'giorno-1'),scheda_id:'B'};
+  assert.equal(confrontoGiorno({seduta:adesso,sedute:[adesso,sbagliata],
+    serie:[serie('n','now',chest.id,45,8),serie('v','wrong',chest.id,35,8)],esercizi:[chest],peso:66}),null);
+});
+
+test('M11. se manca l’identificativo del giorno non inventa il confronto', () => {
+  const adesso = seduta('now', '2026-10-04', 'giorno-1');
+  const incerta = seduta('old', '2026-09-04', undefined);
+  assert.equal(confrontoGiorno({seduta:adesso,sedute:[adesso,incerta],
+    serie:[serie('n','now',chest.id,45,8),serie('v','old',chest.id,35,8)],esercizi:[chest],peso:66}),null);
+});

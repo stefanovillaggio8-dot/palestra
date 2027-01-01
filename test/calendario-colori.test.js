@@ -10,16 +10,19 @@
 // Questo test chiama `bloccoCalendario` con uno `st` preparato a mano, quindi la
 // scelta dei colori e' provata davvero, non dedotta dal testo.
 
-import { test } from 'node:test';
+import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { calcolaStreak } from '../src/streak.js';
 import { bloccoCalendario } from '../tools/app-strumenti.mjs';
-import { perClasse, montaDom } from './dom-minimo.js';
+import { perClasse, montaDom, pulsante } from './dom-minimo.js';
 
 montaDom();
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const oggi = new Date();
+// Un giorno ordinario fissato: i colori non dipendono dal giorno del CI.
+const oggi = new Date(2027, 4, 15, 12);
+beforeEach(() => mock.timers.enable({ apis: ['Date'], now: oggi }));
+afterEach(() => mock.timers.reset());
 const giorni = (n) => { const d = new Date(oggi); d.setDate(d.getDate() + n); return d; };
 
 /** Costruisce lo stato come lo fa l'app e conta le celle per classe. */
@@ -44,7 +47,7 @@ test('COLORI-1. un giorno completato diventa VERDE', () => {
   // ieri = una seduta completata: quel giorno DEVE essere verde.
   const sedute = [{ data: iso(giorni(-1)), stato: 'completata' }];
   const c = colori(sedute, [0, 1, 2, 3, 4, 5, 6]); // tutti i giorni previsti, cosi' ieri non e' recupero
-  assert.ok(c.verde >= 1, `ieri che ti sei allenato deve essere verde, trovati ${c.verde} verdi`);
+  assert.equal(c.verde, 1, `ieri che ti sei allenato deve essere verde, trovati ${c.verde} verdi`);
 });
 
 test('COLORI-2. un giorno previsto e passato senza seduta diventa ROSSO', () => {
@@ -134,4 +137,38 @@ test('COLORI-4. il verde e il rosso non si contraddicono mai', () => {
     assert.ok(!(k.includes('fatto') && k.includes('recupero')),
       `una cella fatta non puo' essere anche recupero: "${k}"`);
   }
+});
+
+
+test('COLORI-5. gennaio resta visibile e dicembre storico resta verde', async () => {
+  mock.timers.setTime(new Date(2027, 0, 1, 12).getTime());
+  const profilo = { giorni_allenamento: [0, 1, 2, 3, 4, 5, 6] };
+  const sedute = [{ data: '2026-12-31', stato: 'completata' }];
+  const box = () => bloccoCalendario(profilo, { streak: calcolaStreak(sedute, '2027-01-01', profilo) });
+  let b = box();
+  assert.equal(perClasse(b, 'calendario-mese').length, 12, 'inizia da gennaio se esiste uno storico');
+  assert.equal(perClasse(b, 'oggi').length, 1);
+  assert.equal(perClasse(b, 'fatto').length, 0, 'il verde dell anno scorso non passa nel nuovo anno');
+  sedute.push({ data: '2027-01-01', stato: 'completata' });
+  b = box();
+  assert.equal(perClasse(b, 'fatto').length, 1);
+  assert.equal(perClasse(b, 'oggi')[0].classList.contains('fatto'), true);
+  await pulsante(b, '‹').click();
+  b = box();
+  try {
+    assert.equal(perClasse(b, 'calendario-anno-nome')[0].textContent, '2026');
+    const verdi = perClasse(b, 'fatto');
+    assert.equal(verdi.length, 1);
+    assert.equal(verdi[0].textContent, '31');
+  } finally { await pulsante(b, 'A oggi').click(); }
+});
+
+test('COLORI-6. in un mese ordinario resta il mese iniziale corretto', () => {
+  const profilo = { giorni_allenamento: [0, 1, 2, 3, 4, 5, 6] };
+  const box = (sedute) => bloccoCalendario(profilo, { streak: calcolaStreak(sedute, iso(oggi), profilo) });
+  assert.equal(perClasse(box([]), 'calendario-mese').length, 8);
+  const b = box([{ data: '2027-03-20', stato: 'completata' }]);
+  assert.equal(perClasse(b, 'calendario-mese').length, 10);
+  assert.equal(perClasse(b, 'fatto').length, 1);
+  assert.equal(perClasse(box([{ data: '2026-12-31', stato: 'completata' }]), 'calendario-mese').length, 12);
 });
