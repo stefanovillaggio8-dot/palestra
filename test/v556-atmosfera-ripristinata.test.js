@@ -37,9 +37,9 @@ test('v556: PNG uses same stops and still renders original character after backg
 });
 test('v556: iPhone/PWA assets use the new release revision',()=>{
   const index=read('index.html'),sw=read('sw.js'),ui=read('src/rpg-atelier-ui.js'),app=read('src/app.js');
-  assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v567'"));
-  assert.ok(index.includes('stile-rpg.css?v=567'));
-  assert.ok(sw.includes("const VERSIONE = 'palestra-v567'"));
-  assert.ok(ui.includes('./rpg-atelier.js?v=567'));
-  assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=567'));
+  assert.ok(index.includes("PALESTRA_VERSIONE = 'palestra-v568'"));
+  assert.ok(index.includes('stile-rpg.css?v=568'));
+  assert.ok(sw.includes("const VERSIONE = 'palestra-v568'"));
+  assert.ok(ui.includes('./rpg-atelier.js?v=568'));
+  assert.ok(app.includes('./rpg-reference-compositing-v539.js?v=568'));
 });

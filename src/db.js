@@ -344,6 +344,23 @@ export async function modificaSeduta(id, trasforma) {
   return ok ? salvata : null;
 }
 
+/** Aggiornamento atomico dei campi di una serie esistente e non eliminata.
+ * Restituisce la coppia prima/dopo della stessa transazione per la cronologia.
+ */
+export async function modificaSerie(id, campi) {
+  let prima = null;
+  let dopo = null;
+  const ok = await aggiornaSe('serie', id,
+    (attuale) => !!attuale && !attuale.eliminata,
+    (attuale) => {
+      prima = attuale;
+      dopo = preparaSalvataggio({ ...campi, sync: undefined, updated_at: undefined },
+        id, attuale, { segna: true, seguiErrore: false });
+      return dopo;
+    });
+  return ok ? { prima, dopo } : null;
+}
+
 export async function prendi(tabella, id) {
   const m = await apriDb();
   return (await m.prendi(tabella, id)) || null;

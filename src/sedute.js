@@ -262,17 +262,13 @@ export function aspettaSalvataggi() {
 export async function cambiaSerie(idSerie, campi, { onSalvata = null } = {}) {
   const precedente = codeSerie.get(idSerie) || Promise.resolve();
   const lavoro = precedente.then(async () => {
-    const esistente = await db.prendi('serie', idSerie);
-    if (!esistente || esistente.eliminata) {
+    const esito = await db.modificaSerie(idSerie, campi);
+    if (!esito) {
       const errore = new Error('Questa serie non esiste piu\'. Ricarico la pagina.');
       errore.codice = 'serie_inesistente';
       throw errore;
     }
-    // Una modifica dell'utente e' sempre nuova: non copiare lo stato di
-    // sincronizzazione e il timestamp della vecchia riga.
-    const salvata = await db.salva('serie', {
-      ...esistente, ...campi, sync:undefined, updated_at:undefined,
-    });
+    const { prima: esistente, dopo: salvata } = esito;
     // L'osservatore riceve i valori PRIMA e DOPO all'interno della stessa
     // coda seriale. Cosi' la cronologia non perde i campi modificati a raffica.
     if (typeof onSalvata === 'function') {
