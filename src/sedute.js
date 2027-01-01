@@ -291,31 +291,25 @@ export async function cambiaSerie(idSerie, campi, { onSalvata = null } = {}) {
 
 /** Chiude la seduta: salvata ora di fine e durata, calcolata dall'inizio. */
 export async function chiudiSeduta(idSeduta, oraFine = new Date()) {
-  const seduta = await db.prendi('sedute', idSeduta);
-  if (!seduta) {
-    const errore = new Error('Questa seduta non esiste piu\'.');
-    errore.codice = 'seduta_inesistente';
-    throw errore;
-  }
   const fine = oraFine instanceof Date ? oraFine : new Date(oraFine);
-  // LA DURATA VA CALCOLATA CON I NUMERI VERI.
-  //
-  // Qui si faceva `new Date(seduta.ora_inizio)` senza controllare che ci sia. E se
-  // non c'è, `new Date(null)` è il 1970: la durata diventava di 56 anni e finiva
-  // nelle statistiche per sempre. Se invece `ora_inizio` era una stringa che non è
-  // una data, il risultato era `NaN`, e `Math.max(0, NaN)` restituisce `NaN`: la
-  // protezione non proteggeva niente.
-  //
-  // Basta una seduta arrivata da un backup (che non validava l'ora di inizio) per
-  // rovinare il totale delle durate in modo definitivo. Ora si usa la funzione
-  // gemella, che già aveva la guardia giusta.
-  const secondi = secondiDiAllenamento({ ...seduta, ora_fine: fine.toISOString() }, fine);
-  return db.salva('sedute', {
-    ...seduta,
-    ora_fine: fine.toISOString(),
-    durata_secondi: secondi,
-    stato: 'completata',
+  const fineIso = fine.toISOString();
+  const salvata = await db.modificaSeduta(idSeduta, (seduta) => {
+    if (seduta.stato !== 'in_corso') return null;
+    // La durata usa l'inizio effettivo della riga, anche da backup.
+    const secondi = secondiDiAllenamento({ ...seduta, ora_fine: fineIso }, fine);
+    return {
+      ora_fine: fineIso,
+      durata_secondi: secondi,
+      stato: 'completata',
+    };
   });
+  if (salvata) return salvata;
+  // Una chiusura ripetuta conserva ora e durata della prima.
+  const esistente = await db.prendi('sedute', idSeduta);
+  if (esistente && !esistente.eliminata && esistente.stato === 'completata') return esistente;
+  const errore = new Error('Questa seduta non esiste piu\'.');
+  errore.codice = 'seduta_inesistente';
+  throw errore;
 }
 
 /** Secondi passati dall'inizio della seduta, anche dopo chiusura e riapertura. */
