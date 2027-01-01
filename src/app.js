@@ -78,10 +78,10 @@ import { formattaAura } from './aura.js';
 import { montaEffettiRpg, smontaEffettiRpg, usaEffettiViviRpg } from './effetti-rpg-canvas.js';
 import { montaScenaCosmicaRpg } from './rpg-scena-cosmica.js?v=543';
 import { effettoReferenceV532,scenaReferenceClassV532 } from './rpg-reference-v532.js?v=543';
-import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=564';
+import { montaReferenceScontornataV539 } from './rpg-reference-compositing-v539.js?v=565';
 import { montaFotoRpg } from './aura-foto-rpg.js';
-import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=564';
-import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=564';
+import { montaFotoCombinataRpg, scaricaFotoCombinataRpg } from './anteprima-combinata-rpg.js?v=565';
+import { apriAtelierRpg as mostraAtelierRpg } from './rpg-atelier-ui.js?v=565';
 import { ARMATURE_ATELIER } from './rpg-atelier.js?v=543';
 import { applicaSkinRpg } from './skin-rpg-fedele.js';
 import { montaScenaCinematograficaRpg, armaSbloccataRpg, percorsoScenaSpecialeRpg } from './foto-cinematica-rpg.js';
@@ -2725,9 +2725,10 @@ function vistaHome(zona) {
   // allenamento la trovi subito e la riprendi.
   // Solo la seduta di QUESTA persona, per lo stesso motivo di `iniziaAllenamento`.
   const vCorrente = versioneCorrente();
-  db.sedutaInCorso(vCorrente && vCorrente.id).then((attiva) => {
+  const schedaId = schedaAttivaId();
+  if (schedaId) db.sedutaInCorso(vCorrente && vCorrente.id, schedaId).then((attiva) => {
     const avvisoSeduta = document.getElementById('zona-avviso');
-    if (!attiva || !avvisoSeduta) return;
+    if (!attiva || !avvisoSeduta || schedaAttivaId() !== schedaId) return;
     const quante = V.serie.filter((x) => x.seduta_id === attiva.id && !x.eliminata).length;
     const fatte = V.serie.filter((x) => x.seduta_id === attiva.id && !x.eliminata && eFatta(x)).length;
     svuota(avvisoSeduta).appendChild(el('div', { class: 'tape tape-viola tape-grande' }, [
@@ -2736,7 +2737,7 @@ function vistaHome(zona) {
         el('div', { class: 'nota', testo: `${attiva.nome_giorno || 'Seduta'} del ${dataLeggibile(attiva.data)} · iniziato alle ${oraLocale(attiva.ora_inizio)}` }),
         el('div', { class: 'nota nota-chiaro', testo: quante ? `${fatte} serie fatte su ${quante}` : 'Nessuna serie ancora' }),
       ]),
-      bottone('Riprendi', { onClick: () => vai('/seduta/' + attiva.id), classe: 'principale grande' }),
+      bottone('Riprendi', { onClick: () => { if (schedaAttivaId() === schedaId) vai('/seduta/' + attiva.id); }, classe: 'principale grande' }),
     ]));
   });
 
@@ -2818,22 +2819,24 @@ async function iniziaAllenamento(giorno) {
   // Solo la seduta di QUESTA persona: una sessione lasciata aperta da un altro
   // profilo sullo stesso dispositivo non deve bloccare l'allenamento.
   const v = versioneCorrente();
-  const attiva = await db.sedutaInCorso(v && v.id);
+  const schedaId = schedaAttivaId();
+  if (!v || !schedaId) return;
+  const attiva = await db.sedutaInCorso(v.id, schedaId);
+  if (schedaAttivaId() !== schedaId) return;
   if (attiva) {
     const ok = await chiediConferma(
       'C\'e\' gia\' un allenamento in corso',
       'Puoi tenere una sola seduta aperta per volta. Vuoi continuare quella di prima?',
       { testoOk: 'Continua quella', testoAnnulla: 'Annulla' },
     );
-    if (ok) vai('/seduta/' + attiva.id);
+    if (ok && schedaAttivaId() === schedaId) vai('/seduta/' + attiva.id);
     return;
   }
-  const versione = versioneCorrente();
-  const seduta = await apriSeduta({ scheda_id: schedaAttivaId(), versione, giorno });
+  const seduta = await apriSeduta({ scheda_id: schedaId, versione: v, giorno });
   // IMPORTANTISSIMO: senza questo ricaricamento le serie appena create non
   // sarebbero a schermo, e "+ Aggiungi serie" calcolerebbe l'ordine sbagliato.
   await ricaricaTutto();
-  vai('/seduta/' + seduta.id);
+  if (schedaAttivaId() === schedaId) vai('/seduta/' + seduta.id);
 }
 
 /* ===================== il nome del muscolo, da mettere OVUNQUE c'è la foto

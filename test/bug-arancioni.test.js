@@ -350,14 +350,19 @@ test('B17. la seduta aperta di un amico non blocca il tuo allenamento', () => {
   // riga in_corso in assoluto: una seduta lasciata aperta dal profilo di un amico
   // bloccava l'avvio per TUTTI gli altri profili sullo stesso dispositivo. E quella
   // è esattamente la situazione per cui Ste ha scritto questa app.
-  assert.match(srcDb, /export async function sedutaInCorso\(versioneId = null\)/,
-    'la funzione accetta di chi è la seduta');
-  assert.match(srcDb, /righe\.filter\(\(s\) => s\.versione_id === versioneId\)/,
-    'e filtra');
-  // e chi la chiama passa la versione della persona
-  const chiamate = [...srcApp.matchAll(/sedutaInCorso\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.equal(chiamate.filter((x) => x.trim() === '').length, 0,
-    'nessuna chiamata resta senza filtro');
+  assert.match(srcDb, /export async function sedutaInCorso\(versioneId = null, schedaId = null\)/,
+    'la funzione accetta la scheda oltre alla versione');
+  assert.match(srcDb, /s\.scheda_id === schedaId \|\|\s*\(!s\.scheda_id && versioni\.has\(s\.versione_id\)\)/,
+    'la scheda esplicita prevale; le righe storiche usano versioni note della scheda');
+  // Tutte e tre le vie (Home, Inizia, controllo di apertura) scoping per scheda:
+  // una versione aggiornata non deve far perdere di vista la seduta in corso.
+  const chiamate = [...srcApp.matchAll(/db\.sedutaInCorso\([^\n;]+/g)].map((m) => m[0]);
+  assert.equal(chiamate.length, 2);
+  assert.ok(chiamate.every((x) => x.includes(', schedaId)')));
+  for (const nome of ['vistaHome','iniziaAllenamento']) {
+    assert.match(corpo(nome), /const schedaId = schedaAttivaId\(\)/);
+  }
+  assert.match(srcSedute, /db\.sedutaInCorso\(versione && versione\.id, scheda_id\)/);
 });
 
 // ---- 18. LE ANIMAZIONI ----

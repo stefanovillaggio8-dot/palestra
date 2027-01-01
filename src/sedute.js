@@ -144,6 +144,7 @@ export function nuovaSerie({ seduta_id, esercizio_id, ordine, esercizio, previst
  * Non sovrascrive niente: le sedute precedenti restano intatte.
  */
 export async function apriSeduta({ scheda_id, versione, giorno, oraInizio = new Date() }) {
+  if (!scheda_id) throw new Error('Nessuna scheda attiva per iniziare la seduta.');
   // IL BLOCCO CONTRO LE SEDUTE APERTE DUE VOLTE.
   //
   // Il controllo e la scrittura sono due `await` di fila, e tra i due c'è tempo per
@@ -161,7 +162,7 @@ export async function apriSeduta({ scheda_id, versione, giorno, oraInizio = new 
   try {
     // si controlla solo la seduta DI QUESTA persona: una seduta lasciata aperta da
     // un altro profilo sullo stesso dispositivo non deve bloccare l'allenamento
-    const attiva = await db.sedutaInCorso(versione && versione.id);
+    const attiva = await db.sedutaInCorso(versione && versione.id, scheda_id);
     if (attiva) throw sedutaAperta();
     const ora = oraInizio instanceof Date ? oraInizio : new Date(oraInizio);
     const data = dataPossibileOppureOggi(giorno.dataISO, ora);
